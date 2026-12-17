@@ -1,0 +1,31 @@
+name: Update Nifty 50 CSV
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-csv:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Nifty 50 CSV
+        run: |
+          curl -L -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" \
+          -H "Accept: text/csv,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" \
+          -H "Referer: https://www.niftyindices.com/" \
+          "https://www.niftyindices.com/IndexConstituent/ind_nifty50list.csv" \
+          -o ind_nifty50list.csv
+
+      - name: Commit and push if changed
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add ind_nifty50list.csv
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto update Nifty 50 CSV" && git push)
