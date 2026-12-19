@@ -49,8 +49,7 @@ jobs:
               print(f"Saved {filename} ({len(data)} bytes)")
           EOF
 
-
-- name: Download BSE Total Market (BSETMI) CSV
+      - name: Download BSE Total Market (BSETMI) CSV
         run: |
           python - <<'EOF'
           import csv, os, re, urllib.request
@@ -73,10 +72,12 @@ jobs:
                   self.rows = []
                   self.cur = []
                   self.buf = []
+
               def handle_starttag(self, tag, attrs):
                   if tag in ("td", "th"):
                       self.in_td = True
                       self.buf = []
+
               def handle_endtag(self, tag):
                   if tag in ("td", "th") and self.in_td:
                       self.in_td = False
@@ -85,6 +86,7 @@ jobs:
                       if any(self.cur):
                           self.rows.append(self.cur)
                       self.cur = []
+
               def handle_data(self, data):
                   if self.in_td:
                       self.buf.append(data)
@@ -107,8 +109,8 @@ jobs:
                   print("No table rows found in BSE response; keeping existing file if any")
           except Exception as e:
               print(f"BSE fetch skipped/failed: {e}")
-          EOF          
-          
+          EOF
+
       - name: Commit and push updated CSVs
         run: |
           git config user.name "github-actions[bot]"
@@ -117,6 +119,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Update Nifty index CSVs"
+            git commit -m "Update Nifty and BSE index CSVs"
             git push
           fi
