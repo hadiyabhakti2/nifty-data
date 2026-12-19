@@ -2,7 +2,7 @@ name: Update Nifty Indices CSVs
 
 on:
   schedule:
-    - cron: "30 12 * * 1,4" # Mon & Thu ~6:00 PM IST
+    - cron: "30 11 * * 3,5" # Wed & Fri ~5:00 PM IST (11:30 AM UTC)
   workflow_dispatch:
 
 permissions:
@@ -34,12 +34,10 @@ jobs:
               "ind_niftysmallcap100list.csv": "https://www.niftyindices.com/IndexConstituent/ind_niftysmallcap100list.csv",
               "ind_niftytotalmarket_list.csv": "https://www.niftyindices.com/IndexConstituent/ind_niftytotalmarket_list.csv",
           }
-
           headers = {
               "User-Agent": "Mozilla/5.0",
               "Referer": "https://www.niftyindices.com/",
           }
-
           for filename, url in indices.items():
               req = urllib.request.Request(url, headers=headers)
               with urllib.request.urlopen(req, timeout=30) as resp:
@@ -47,68 +45,6 @@ jobs:
               with open(os.path.join("csv_data", filename), "wb") as f:
                   f.write(data)
               print(f"Saved {filename} ({len(data)} bytes)")
-          EOF
-
-      - name: Download BSE Total Market (BSETMI) CSV
-        run: |
-          python - <<'EOF'
-          import csv, os, re, urllib.request
-          from html.parser import HTMLParser
-
-          os.makedirs("csv_data", exist_ok=True)
-          out_path = os.path.join("csv_data", "bse_total_market_list.csv")
-          url = "https://www.bseindia.com/sensex/indiceswatch_weight?iname=BSETMI%20&index_Code=197"
-
-          headers = {
-              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-              "Referer": "https://www.bseindia.com/",
-              "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          }
-
-          class TableParser(HTMLParser):
-              def __init__(self):
-                  super().__init__()
-                  self.in_td = False
-                  self.rows = []
-                  self.cur = []
-                  self.buf = []
-
-              def handle_starttag(self, tag, attrs):
-                  if tag in ("td", "th"):
-                      self.in_td = True
-                      self.buf = []
-
-              def handle_endtag(self, tag):
-                  if tag in ("td", "th") and self.in_td:
-                      self.in_td = False
-                      self.cur.append(re.sub(r"\s+", " ", "".join(self.buf)).strip())
-                  elif tag == "tr" and self.cur:
-                      if any(self.cur):
-                          self.rows.append(self.cur)
-                      self.cur = []
-
-              def handle_data(self, data):
-                  if self.in_td:
-                      self.buf.append(data)
-
-          try:
-              req = urllib.request.Request(url, headers=headers)
-              with urllib.request.urlopen(req, timeout=30) as resp:
-                  html = resp.read().decode("utf-8", errors="replace")
-
-              parser = TableParser()
-              parser.feed(html)
-
-              best_rows = [r for r in parser.rows if len(r) >= 3]
-              if best_rows:
-                  with open(out_path, "w", newline="", encoding="utf-8") as f:
-                      writer = csv.writer(f)
-                      writer.writerows(best_rows)
-                  print(f"Saved {out_path} with {len(best_rows)} rows")
-              else:
-                  print("No table rows found in BSE response; keeping existing file if any")
-          except Exception as e:
-              print(f"BSE fetch skipped/failed: {e}")
           EOF
 
       - name: Commit and push updated CSVs
@@ -119,6 +55,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Update Nifty and BSE index CSVs"
+            git commit -m "Update Nifty index CSVs"
             git push
           fi
