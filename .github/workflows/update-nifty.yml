@@ -57,7 +57,7 @@ jobs:
 
           os.makedirs("csv_data", exist_ok=True)
           out_path = os.path.join("csv_data", "bse_total_market_list.csv")
-          url = "https://m.bseindia.com/sensex_new.aspx?Scripflag=197"
+          url = "https://www.bseindia.com/sensex/indiceswatch_weight?iname=BSETMI%20&index_Code=197"
 
           headers = {
               "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
