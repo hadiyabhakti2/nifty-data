@@ -1,8 +1,8 @@
-name: Update Nifty Indices CSVs
+name: Update Nifty Indices & Stock Prices
 
 on:
   schedule:
-    - cron: "30 11 * * 3,5" # Wed & Fri ~5:00 PM IST (11:30 AM UTC)
+    - cron: "45 10 * * 1-5" # Mon–Fri ~4:15 PM IST (10:45 AM UTC)
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Download NSE index CSVs
+      - name: Install yfinance
+        run: pip install yfinance pandas
+
+      - name: Download NSE index CSVs (Constituents)
         run: |
           python - <<'EOF'
           import os, urllib.request
@@ -47,14 +50,39 @@ jobs:
               print(f"Saved {filename} ({len(data)} bytes)")
           EOF
 
+      - name: Download Daily Stock Prices (OHLCV)
+        run: |
+          python - <<'EOF'
+          import os
+          import yfinance as yf
+
+          os.makedirs("price_data", exist_ok=True)
+          symbols = [
+              "RELIANCE.NS", "SBIN.NS", "INFY.NS", "UNIONBANK.NS",
+              "AVANTIFEED.NS", "AARTIIND.NS", "RAMCOCEM.NS",
+              "CHOLAFIN.NS", "HUHTAMAKI.NS", "INDORAMA.NS", "OMAXE.NS"
+          ]
+          for sym in symbols:
+              df = yf.download(sym, period="2y", interval="1d", progress=False)
+              if not df.empty:
+                  # Flatten multi-index columns if present
+                  if hasattr(df.columns, "levels"):
+                      df.columns = [c[0] for c in df.columns]
+                  df.reset_index(inplace=True)
+                  df = df[["Date", "Open", "High", "Low", "Close", "Volume"]]
+                  clean_name = sym.replace(".NS", "")
+                  df.to_csv(f"price_data/{clean_name}.csv", index=False)
+                  print(f"Saved price_data/{clean_name}.csv ({len(df)} rows)")
+          EOF
+
       - name: Commit and push updated CSVs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add csv_data/
+          git add csv_data/ price_data/
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Update Nifty index CSVs"
+            git commit -m "Update Nifty index CSVs & daily OHLC prices"
             git push
           fi
